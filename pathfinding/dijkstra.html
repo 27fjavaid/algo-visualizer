@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dijkstra's Pathfinding</title>
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    .grid-container {
+      display: flex;
+      justify-content: center;
+      margin: 1.5rem auto;
+    }
+
+    .grid {
+      display: inline-grid;
+      grid-template-columns: repeat(20, 28px);
+      gap: 2px;
+    }
+
+    .cell {
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      background: #1a1a1a;
+      border: 1px solid #222;
+      cursor: pointer;
+      transition: background 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.55rem;
+      font-weight: bold;
+    }
+
+    .cell.wall     { background: #444; border-color: #555; }
+    .cell.start    { background: #00d4ff; border-color: #00d4ff; color: #000; font-size: 0.7rem; }
+    .cell.end      { background: #ff4d4d; border-color: #ff4d4d; color: #000; font-size: 0.7rem; }
+    .cell.visited  { background: #00d4ff15; border-color: #00d4ff30; color: #00d4ff88; }
+    .cell.current  { background: #ff990055; border-color: #ff9900; color: #ff9900; }
+    .cell.path     { background: #00ff88; border-color: #00ff88; color: #000; }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin: 1rem 0;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .controls button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      background: #00d4ff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.2s;
+    }
+
+    .controls button:hover { opacity: 0.8; }
+    .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .controls button.danger  { background: #ff4d4d; color: #fff; }
+    .controls button.warning { background: #ff9900; color: #000; }
+
+    .mode-display {
+      font-size: 0.9rem;
+      color: #aaa;
+      text-align: center;
+      margin-bottom: 0.5rem;
+    }
+
+    .mode-display span { color: #00d4ff; font-weight: bold; }
+
+    .explanation {
+      max-width: 600px;
+      margin: 1rem auto;
+      background: #1a1a1a;
+      border-left: 3px solid #ff9900;
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      color: #cccccc;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .legend {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+      font-size: 0.8rem;
+      color: #aaa;
+      flex-wrap: wrap;
+    }
+
+    .legend span { display: flex; align-items: center; gap: 5px; }
+    .dot { width: 14px; height: 14px; border-radius: 3px; }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: #aaa;
+    }
+
+    .speed-control input { width: 100px; accent-color: #00d4ff; }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #00d4ff;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+
+    .back-link:hover { text-decoration: underline; }
+    h1 { text-align: center; margin-bottom: 0.3rem; }
+    .subtitle { text-align: center; color: #aaa; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+
+  <a href="../index.html" class="back-link">← Back to Home</a>
+
+  <h1>Dijkstra's Algorithm</h1>
+  <p class="subtitle">Always explore the lowest cost cell first — guarantees shortest path</p>
+
+  <div class="controls">
+    <button onclick="setMode('wall')"  >Draw Walls</button>
+    <button onclick="setMode('start')" class="warning">Set Start</button>
+    <button onclick="setMode('end')"   class="danger">Set End</button>
+    <button onclick="startDijkstra()"  id="run-btn">Run Dijkstra's</button>
+    <button onclick="clearPath()"      >Clear Path</button>
+    <button onclick="resetGrid()"      class="danger">Reset Grid</button>
+    <div class="speed-control">
+      <label>Speed:</label>
+      <input type="range" id="speed" min="1" max="10" value="7" />
+    </div>
+  </div>
+
+  <div class="mode-display">Mode: <span id="mode-label">Draw Walls</span></div>
+
+  <div class="legend">
+    <span><div class="dot" style="background:#00d4ff"></div> Start</span>
+    <span><div class="dot" style="background:#ff4d4d"></div> End</span>
+    <span><div class="dot" style="background:#444"></div> Wall</span>
+    <span><div class="dot" style="background:#ff990055;border:1px solid #ff9900"></div> Current</span>
+    <span><div class="dot" style="background:#00d4ff15;border:1px solid #00d4ff30"></div> Visited (shows distance)</span>
+    <span><div class="dot" style="background:#00ff88"></div> Shortest Path</span>
+  </div>
+
+  <div class="grid-container">
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="explanation" id="explanation">
+    <strong>Dijkstra's Algorithm</strong> assigns every cell a distance score from the start.
+    It always processes the cell with the <strong>lowest distance</strong> next using a priority queue.
+    The numbers shown on visited cells are their distance from start.
+    Guarantees the <strong>shortest path</strong>. Time complexity: <strong>O(V log V)</strong>
+    <br><br>
+    <strong>How to use:</strong> Draw walls, set start and end, then click Run Dijkstra's!
+  </div>
+
+  <script>
+    const ROWS = 15;
+    const COLS = 20;
+    let grid = [];
+    let startCell = null;
+    let endCell = null;
+    let mode = 'wall';
+    let running = false;
+    let mouseDown = false;
+
+    function buildGrid() {
+      const gridEl = document.getElementById('grid');
+      gridEl.innerHTML = '';
+      grid = [];
+
+      for (let r = 0; r < ROWS; r++) {
+        grid[r] = [];
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement('div');
+          cell.classList.add('cell');
+
+          cell.addEventListener('mousedown', () => { mouseDown = true; handleCell(r, c); });
+          cell.addEventListener('mouseenter', () => { if (mouseDown) handleCell(r, c); });
+          cell.addEventListener('mouseup', () => mouseDown = false);
+
+          gridEl.appendChild(cell);
+          grid[r][c] = { el: cell, wall: false, visited: false, parent: null, dist: Infinity };
+        }
+      }
+
+      setStart(7, 3);
+      setEnd(7, 16);
+    }
+
+    document.addEventListener('mouseup', () => mouseDown = false);
+
+    function handleCell(r, c) {
+      if (running) return;
+      const cell = grid[r][c];
+      if (mode === 'wall') {
+        if (cell.el.classList.contains('start') || cell.el.classList.contains('end')) return;
+        cell.wall = !cell.wall;
+        cell.el.classList.toggle('wall', cell.wall);
+      } else if (mode === 'start') {
+        if (startCell) grid[startCell.r][startCell.c].el.classList.remove('start');
+        setStart(r, c);
+      } else if (mode === 'end') {
+        if (endCell) grid[endCell.r][endCell.c].el.classList.remove('end');
+        setEnd(r, c);
+      }
+    }
+
+    function setStart(r, c) {
+      grid[r][c].wall = false;
+      grid[r][c].el.classList.remove('wall');
+      grid[r][c].el.classList.add('start');
+      grid[r][c].el.textContent = 'S';
+      startCell = { r, c };
+    }
+
+    function setEnd(r, c) {
+      grid[r][c].wall = false;
+      grid[r][c].el.classList.remove('wall');
+      grid[r][c].el.classList.add('end');
+      grid[r][c].el.textContent = 'E';
+      endCell = { r, c };
+    }
+
+    function setMode(m) {
+      mode = m;
+      const labels = { wall: 'Draw Walls', start: 'Set Start', end: 'Set End' };
+      document.getElementById('mode-label').textContent = labels[m];
+    }
+
+    function clearPath() {
+      if (running) return;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = grid[r][c];
+          cell.visited = false;
+          cell.parent = null;
+          cell.dist = Infinity;
+          cell.el.classList.remove('visited', 'path', 'current');
+          if (!cell.el.classList.contains('start') && !cell.el.classList.contains('end')) {
+            cell.el.textContent = '';
+          }
+        }
+      }
+      document.getElementById('explanation').innerHTML =
+        `Path cleared. Click <strong>Run Dijkstra's</strong> to search again.`;
+    }
+
+    function resetGrid() {
+      if (running) return;
+      startCell = null;
+      endCell = null;
+      buildGrid();
+      document.getElementById('explanation').innerHTML =
+        `Grid reset. Draw walls, set start/end, then Run Dijkstra's!`;
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function getDelay() {
+      return Math.floor(200 / document.getElementById('speed').value);
+    }
+
+    function getNeighbors(r, c) {
+      const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+      return dirs
+        .map(([dr, dc]) => ({ r: r + dr, c: c + dc }))
+        .filter(({ r, c }) => r >= 0 && r < ROWS && c >= 0 && c < COLS);
+    }
+
+    async function startDijkstra() {
+      if (running) return;
+      if (!startCell || !endCell) {
+        document.getElementById('explanation').innerHTML =
+          `Please set a <strong>Start</strong> and <strong>End</strong> point first!`;
+        return;
+      }
+
+      clearPath();
+      running = true;
+      document.getElementById('run-btn').disabled = true;
+
+      // THE ALGORITHM
+      // Set start distance to 0, everything else to Infinity
+      grid[startCell.r][startCell.c].dist = 0;
+
+      // Priority queue — always process lowest distance first
+      // Simple array sorted by distance
+      const pq = [{ r: startCell.r, c: startCell.c, dist: 0 }];
+      let steps = 0;
+      let found = false;
+
+      while (pq.length > 0) {
+        // Sort by distance and take the lowest
+        pq.sort((a, b) => a.dist - b.dist);
+        const current = pq.shift();
+        const cell = grid[current.r][current.c];
+
+        if (cell.visited) continue;
+        cell.visited = true;
+        steps++;
+
+        // Show distance on cell
+        if (!cell.el.classList.contains('start') && !cell.el.classList.contains('end')) {
+          cell.el.classList.remove('current');
+          cell.el.classList.add('visited');
+          cell.el.textContent = cell.dist;
+        }
+
+        // Found the end!
+        if (current.r === endCell.r && current.c === endCell.c) {
+          found = true;
+          break;
+        }
+
+        // Update distances of neighbors
+        for (const neighbor of getNeighbors(current.r, current.c)) {
+          const neighborCell = grid[neighbor.r][neighbor.c];
+          if (!neighborCell.visited && !neighborCell.wall) {
+            const newDist = cell.dist + 1; // each step costs 1
+
+            if (newDist < neighborCell.dist) {
+              neighborCell.dist = newDist;
+              neighborCell.parent = current;
+              pq.push({ r: neighbor.r, c: neighbor.c, dist: newDist });
+
+              if (!neighborCell.el.classList.contains('end')) {
+                neighborCell.el.classList.add('current');
+                neighborCell.el.textContent = newDist;
+              }
+            }
+          }
+        }
+
+        await sleep(getDelay());
+      }
+
+      if (found) {
+        let pathLength = 0;
+        let current = endCell;
+        while (current) {
+          const cell = grid[current.r][current.c];
+          if (!cell.el.classList.contains('start') && !cell.el.classList.contains('end')) {
+            cell.el.classList.remove('visited', 'current');
+            cell.el.classList.add('path');
+          }
+          current = cell.parent;
+          pathLength++;
+          await sleep(30);
+        }
+
+        document.getElementById('explanation').innerHTML =
+          `<strong>Shortest path found!</strong> — Dijkstra's explored <strong>${steps}</strong> cells.
+          Path length: <strong>${pathLength - 1}</strong> steps.
+          The numbers on visited cells show their <strong>exact distance from start</strong>.
+          Time complexity: <strong>O(V log V)</strong>`;
+      } else {
+        document.getElementById('explanation').innerHTML =
+          `<strong>No path found!</strong> — explored all <strong>${steps}</strong> reachable cells. End is completely blocked.`;
+      }
+
+      running = false;
+      document.getElementById('run-btn').disabled = false;
+    }
+
+    buildGrid();
+  </script>
+
+</body>
+</html>

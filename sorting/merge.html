@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Merge Sort Visualizer</title>
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    canvas {
+      display: block;
+      margin: 1rem auto;
+      border-radius: 12px;
+      background: #1a1a1a;
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin: 1.5rem 0;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .controls button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      background: #00d4ff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.2s;
+    }
+
+    .controls button:hover { opacity: 0.8; }
+    .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .controls button.danger { background: #ff4d4d; color: #fff; }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: #aaa;
+    }
+
+    .speed-control input { width: 100px; accent-color: #00d4ff; }
+
+    .explanation {
+      max-width: 500px;
+      margin: 1rem auto;
+      background: #1a1a1a;
+      border-left: 3px solid #00d4ff;
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      color: #cccccc;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .legend {
+      display: flex;
+      gap: 1.5rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+      font-size: 0.85rem;
+      color: #aaa;
+      flex-wrap: wrap;
+    }
+
+    .legend span { display: flex; align-items: center; gap: 6px; }
+    .dot { width: 12px; height: 12px; border-radius: 3px; }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #00d4ff;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+
+    .back-link:hover { text-decoration: underline; }
+    h1 { text-align: center; margin-bottom: 0.3rem; }
+    .subtitle { text-align: center; color: #aaa; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+
+  <a href="../index.html" class="back-link">← Back to Home</a>
+
+  <h1>Merge Sort</h1>
+  <p class="subtitle">Divide the array in half, sort each half, then merge them back together</p>
+
+  <div class="controls">
+    <button onclick="generateArray()">Generate New Array</button>
+    <button id="sort-btn" onclick="startSort()">Sort</button>
+    <button class="danger" onclick="resetArray()">Reset</button>
+    <div class="speed-control">
+      <label>Speed:</label>
+      <input type="range" id="speed" min="1" max="10" value="5" />
+    </div>
+  </div>
+
+  <div class="explanation" id="explanation">
+    <strong>Merge Sort</strong> splits the array in half repeatedly until each piece
+    has one element, then merges them back in sorted order.
+    Time complexity: <strong>O(n log n)</strong> always — much faster than O(n²)!
+  </div>
+
+  <div class="legend">
+    <span><div class="dot" style="background:#00d4ff"></div> Unsorted</span>
+    <span><div class="dot" style="background:#ff9900"></div> Left half</span>
+    <span><div class="dot" style="background:#aa44ff"></div> Right half</span>
+    <span><div class="dot" style="background:#ff4d4d"></div> Comparing</span>
+    <span><div class="dot" style="background:#00ff88"></div> Merged</span>
+  </div>
+
+  <canvas id="sort-canvas" width="700" height="340"></canvas>
+
+  <script>
+    const canvas = document.getElementById('sort-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let array = [];
+    let originalArray = [];
+    let sorting = false;
+    let steps = [];
+    let stepIndex = 0;
+
+    function generateArray() {
+      if (sorting) return;
+      array = Array.from({ length: 20 }, () => Math.floor(Math.random() * 280) + 20);
+      originalArray = [...array];
+      drawArray(array, [], [], [], []);
+      document.getElementById('explanation').innerHTML =
+        `New array generated with <strong>${array.length} elements</strong>. Click <strong>Sort</strong> to watch Merge Sort in action!`;
+    }
+
+    function resetArray() {
+      if (sorting) return;
+      array = [...originalArray];
+      drawArray(array, [], [], [], []);
+      document.getElementById('explanation').innerHTML =
+        `Array reset. Click <strong>Sort</strong> to run Merge Sort again.`;
+    }
+
+    function drawArray(arr, leftIndices, rightIndices, comparingIndices, mergedIndices) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const barWidth = Math.floor(canvas.width / arr.length) - 2;
+      const maxVal = Math.max(...arr);
+
+      arr.forEach((val, i) => {
+        const barHeight = Math.floor((val / maxVal) * (canvas.height - 40));
+        const x = i * (barWidth + 2) + 10;
+        const y = canvas.height - barHeight - 10;
+
+        if (mergedIndices.includes(i)) {
+          ctx.fillStyle = '#00ff88';
+        } else if (comparingIndices.includes(i)) {
+          ctx.fillStyle = '#ff4d4d';
+        } else if (leftIndices.includes(i)) {
+          ctx.fillStyle = '#ff9900';
+        } else if (rightIndices.includes(i)) {
+          ctx.fillStyle = '#aa44ff';
+        } else {
+          ctx.fillStyle = '#00d4ff';
+        }
+
+        ctx.beginPath();
+        ctx.roundRect(x, y, barWidth, barHeight, 4);
+        ctx.fill();
+
+        ctx.fillStyle = '#aaa';
+        ctx.font = '10px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(val, x + barWidth / 2, canvas.height - 2);
+      });
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function getDelay() {
+      return Math.floor(600 / document.getElementById('speed').value);
+    }
+
+    async function mergeSort(arr, left, right) {
+      if (left >= right) return;
+
+      const mid = Math.floor((left + right) / 2);
+
+      const leftIndices = Array.from({ length: mid - left + 1 }, (_, i) => left + i);
+      const rightIndices = Array.from({ length: right - mid }, (_, i) => mid + 1 + i);
+
+      document.getElementById('explanation').innerHTML =
+        `<strong>Splitting</strong> — dividing indices ${left} to ${right} into left [${left}..${mid}] and right [${mid + 1}..${right}].`;
+      drawArray(arr, leftIndices, rightIndices, [], []);
+      await sleep(getDelay());
+
+      await mergeSort(arr, left, mid);
+      await mergeSort(arr, mid + 1, right);
+      await merge(arr, left, mid, right);
+    }
+
+    async function merge(arr, left, mid, right) {
+      const leftArr = arr.slice(left, mid + 1);
+      const rightArr = arr.slice(mid + 1, right + 1);
+
+      let i = 0, j = 0, k = left;
+      const mergedIndices = [];
+
+      while (i < leftArr.length && j < rightArr.length) {
+        const leftIdx = left + i;
+        const rightIdx = mid + 1 + j;
+
+        document.getElementById('explanation').innerHTML =
+          `<strong>Merging</strong> — comparing left <strong>${leftArr[i]}</strong> and right <strong>${rightArr[j]}</strong> — placing <strong>${leftArr[i] <= rightArr[j] ? leftArr[i] : rightArr[j]}</strong> next.`;
+        drawArray(arr,
+          Array.from({ length: leftArr.length - i }, (_, x) => left + i + x),
+          Array.from({ length: rightArr.length - j }, (_, x) => mid + 1 + j + x),
+          [leftIdx, rightIdx],
+          mergedIndices
+        );
+        await sleep(getDelay());
+
+        if (leftArr[i] <= rightArr[j]) {
+          arr[k] = leftArr[i];
+          i++;
+        } else {
+          arr[k] = rightArr[j];
+          j++;
+        }
+
+        mergedIndices.push(k);
+        k++;
+      }
+
+      while (i < leftArr.length) {
+        arr[k] = leftArr[i];
+        mergedIndices.push(k);
+        i++; k++;
+      }
+
+      while (j < rightArr.length) {
+        arr[k] = rightArr[j];
+        mergedIndices.push(k);
+        j++; k++;
+      }
+
+      drawArray(arr, [], [], [], mergedIndices);
+      await sleep(getDelay());
+    }
+
+    async function startSort() {
+      if (sorting || array.length === 0) return;
+      sorting = true;
+      document.getElementById('sort-btn').disabled = true;
+
+      const arr = [...array];
+      await mergeSort(arr, 0, arr.length - 1);
+
+      drawArray(arr, [], [], [], Array.from({ length: arr.length }, (_, i) => i));
+      array = arr;
+      sorting = false;
+      document.getElementById('sort-btn').disabled = false;
+      document.getElementById('explanation').innerHTML =
+        `<strong>Sorting complete!</strong> — Merge Sort always runs in <strong>O(n log n)</strong> — much faster than Bubble, Insertion, or Selection Sort for large arrays!`;
+    }
+
+    generateArray();
+  </script>
+
+</body>
+</html>

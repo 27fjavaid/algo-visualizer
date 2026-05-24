@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>HashMap Visualizer</title>
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    .hashmap-container {
+      display: flex;
+      gap: 2rem;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin: 2rem auto;
+      max-width: 800px;
+    }
+
+    .buckets {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 320px;
+    }
+
+    .bucket-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .bucket-index {
+      width: 30px;
+      text-align: right;
+      font-size: 0.85rem;
+      color: #555;
+      flex-shrink: 0;
+    }
+
+    .bucket {
+      flex: 1;
+      min-height: 42px;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      background: #1a1a1a;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .bucket.active {
+      border-color: #00d4ff;
+      background: #0a1a20;
+    }
+
+    .kv-chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      background: #00d4ff22;
+      border: 1px solid #00d4ff;
+      color: #00d4ff;
+      animation: popIn 0.3s ease;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .kv-chip:hover {
+      background: #ff4d4d22;
+      border-color: #ff4d4d;
+      color: #ff4d4d;
+    }
+
+    .chain-arrow {
+      font-size: 0.8rem;
+      color: #555;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.7); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    .hash-steps {
+      background: #1a1a1a;
+      border-radius: 8px;
+      padding: 1.2rem;
+      min-width: 220px;
+      max-width: 260px;
+      font-size: 0.85rem;
+      line-height: 2;
+      color: #aaa;
+    }
+
+    .hash-steps h3 {
+      font-size: 0.9rem;
+      color: #fff;
+      margin-bottom: 0.5rem;
+    }
+
+    .hash-steps .step {
+      color: #aaa;
+    }
+
+    .hash-steps .highlight {
+      color: #00d4ff;
+      font-weight: bold;
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin: 1.5rem 0;
+      flex-wrap: wrap;
+    }
+
+    .controls input {
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #1a1a1a;
+      color: #fff;
+      font-size: 1rem;
+      width: 130px;
+    }
+
+    .controls button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      background: #00d4ff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.2s;
+    }
+
+    .controls button:hover { opacity: 0.8; }
+
+    .controls button.danger {
+      background: #ff4d4d;
+      color: #fff;
+    }
+
+    .explanation {
+      max-width: 500px;
+      margin: 1rem auto;
+      background: #1a1a1a;
+      border-left: 3px solid #00d4ff;
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      color: #cccccc;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .tip {
+      text-align: center;
+      font-size: 0.8rem;
+      color: #555;
+      margin-top: 0.5rem;
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #00d4ff;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+
+    .back-link:hover { text-decoration: underline; }
+
+    h1 { text-align: center; margin-bottom: 0.3rem; }
+    .subtitle { text-align: center; color: #aaa; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+
+  <a href="../index.html" class="back-link">← Back to Home</a>
+
+  <h1>HashMap</h1>
+  <p class="subtitle">Key-value pairs stored using a hash function</p>
+
+  <div class="controls">
+    <input type="text" id="hm-key" placeholder="Key (e.g. name)" maxlength="12" />
+    <input type="text" id="hm-val" placeholder="Value (e.g. Alice)" maxlength="12" />
+    <button onclick="hmInsert()">Insert</button>
+    <button class="danger" onclick="hmDelete()">Delete Key</button>
+    <button onclick="clearHM()">Clear</button>
+  </div>
+
+  <div class="explanation" id="explanation">
+    A <strong>HashMap</strong> uses a <strong>hash function</strong> to convert a key into a bucket index.
+    This allows <strong>O(1)</strong> average time for insert, delete, and lookup.
+    Click a chip to delete that key.
+  </div>
+
+  <p class="tip">💡 Try inserting keys that collide — e.g. "ab" and "ba"</p>
+
+  <div class="hashmap-container">
+    <div class="buckets" id="hm-display"></div>
+    <div class="hash-steps" id="hm-steps">
+      <h3>Hash Calculation</h3>
+      <p style="color:#555;font-size:0.8rem;">Insert a key to see how it gets hashed into a bucket.</p>
+    </div>
+  </div>
+
+  <script>
+    const SIZE = 8;
+    let buckets = Array.from({ length: SIZE }, () => []);
+
+    function hashFn(key) {
+      let hash = 0;
+      for (let i = 0; i < key.length; i++) {
+        hash += key.charCodeAt(i);
+      }
+      return hash % SIZE;
+    }
+
+    function updateDisplay(activeIndex = -1) {
+      const display = document.getElementById('hm-display');
+      display.innerHTML = '';
+
+      for (let i = 0; i < SIZE; i++) {
+        const row = document.createElement('div');
+        row.classList.add('bucket-row');
+
+        const idx = document.createElement('div');
+        idx.classList.add('bucket-index');
+        idx.textContent = i;
+
+        const bucket = document.createElement('div');
+        bucket.classList.add('bucket');
+        if (i === activeIndex) bucket.classList.add('active');
+
+        if (buckets[i].length === 0) {
+          bucket.innerHTML = `<span style="color:#333;font-size:0.8rem;">empty</span>`;
+        } else {
+          buckets[i].forEach((kv, j) => {
+            if (j > 0) {
+              const arrow = document.createElement('span');
+              arrow.classList.add('chain-arrow');
+              arrow.textContent = '→';
+              bucket.appendChild(arrow);
+            }
+            const chip = document.createElement('div');
+            chip.classList.add('kv-chip');
+            chip.textContent = `${kv.key}: ${kv.val}`;
+            chip.title = 'Click to delete';
+            chip.onclick = () => deleteChip(kv.key);
+            bucket.appendChild(chip);
+          });
+        }
+
+        row.appendChild(idx);
+        row.appendChild(bucket);
+        display.appendChild(row);
+      }
+    }
+
+    function showHashSteps(key, hash, charCodes) {
+      const steps = document.getElementById('hm-steps');
+      steps.innerHTML = `
+        <h3>Hash Calculation</h3>
+        <div class="step">Key: <span class="highlight">"${key}"</span></div>
+        <div class="step">Char codes: <span class="highlight">${charCodes.join(' + ')}</span></div>
+        <div class="step">Sum: <span class="highlight">${charCodes.reduce((a, b) => a + b, 0)}</span></div>
+        <div class="step">Sum % ${SIZE} = <span class="highlight">${hash}</span></div>
+        <div class="step">→ Bucket <span class="highlight">#${hash}</span></div>
+      `;
+    }
+
+    function hmInsert() {
+      const key = document.getElementById('hm-key').value.trim();
+      const val = document.getElementById('hm-val').value.trim();
+      if (!key || !val) return;
+
+      const hash = hashFn(key);
+      const charCodes = key.split('').map(c => c.charCodeAt(0));
+
+      // Check if key exists — update it
+      const existing = buckets[hash].find(kv => kv.key === key);
+      if (existing) {
+        existing.val = val;
+        document.getElementById('explanation').innerHTML =
+          `<strong>Update "${key}"</strong> — key already exists in bucket #${hash}, value updated to "${val}". Time complexity: <strong>O(1)</strong> avg`;
+      } else {
+        // Check for collision
+        const collision = buckets[hash].length > 0;
+        buckets[hash].push({ key, val });
+        document.getElementById('explanation').innerHTML = collision
+          ? `<strong>Collision!</strong> Key "${key}" hashes to bucket #${hash} which already has items. It's chained using <strong>separate chaining</strong>. Time complexity: <strong>O(1)</strong> avg`
+          : `<strong>Insert "${key}: ${val}"</strong> — hashed to bucket #${hash}. Time complexity: <strong>O(1)</strong> avg`;
+      }
+
+      document.getElementById('hm-key').value = '';
+      document.getElementById('hm-val').value = '';
+      showHashSteps(key, hash, charCodes);
+      updateDisplay(hash);
+    }
+
+    function hmDelete() {
+      const key = document.getElementById('hm-key').value.trim();
+      if (!key) return;
+      deleteChip(key);
+      document.getElementById('hm-key').value = '';
+    }
+
+    function deleteChip(key) {
+      const hash = hashFn(key);
+      const before = buckets[hash].length;
+      buckets[hash] = buckets[hash].filter(kv => kv.key !== key);
+
+      if (buckets[hash].length < before) {
+        document.getElementById('explanation').innerHTML =
+          `<strong>Delete "${key}"</strong> — removed from bucket #${hash}. Time complexity: <strong>O(1)</strong> avg`;
+        updateDisplay(hash);
+      } else {
+        document.getElementById('explanation').innerHTML =
+          `<strong>Key "${key}" not found</strong> — nothing to delete.`;
+        updateDisplay();
+      }
+    }
+
+    function clearHM() {
+      buckets = Array.from({ length: SIZE }, () => []);
+      document.getElementById('hm-steps').innerHTML = `
+        <h3>Hash Calculation</h3>
+        <p style="color:#555;font-size:0.8rem;">Insert a key to see how it gets hashed into a bucket.</p>
+      `;
+      document.getElementById('explanation').innerHTML =
+        `HashMap cleared. Insert a key-value pair to get started.`;
+      updateDisplay();
+    }
+
+    document.getElementById('hm-val').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') hmInsert();
+    });
+
+    // Initial render
+    updateDisplay();
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Linked List Visualizer</title>
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    .ll-container {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 2rem auto;
+      max-width: 800px;
+    }
+
+    .node {
+      display: flex;
+      align-items: center;
+      animation: popIn 0.3s ease;
+    }
+
+    .node-box {
+      display: flex;
+      border: 1px solid #00d4ff;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .node-value {
+      padding: 12px 16px;
+      background: #1a1a1a;
+      font-size: 1rem;
+      color: #fff;
+      min-width: 50px;
+      text-align: center;
+    }
+
+    .node-pointer {
+      padding: 12px 10px;
+      background: #111;
+      font-size: 0.75rem;
+      color: #00d4ff;
+      border-left: 1px solid #00d4ff;
+    }
+
+    .node.head .node-value {
+      background: #00d4ff;
+      color: #000;
+      font-weight: bold;
+    }
+
+    .node.tail .node-pointer {
+      color: #ff4d4d;
+    }
+
+    .node-arrow {
+      font-size: 1.2rem;
+      color: #555;
+      margin: 0 4px;
+    }
+
+    .null-label {
+      font-size: 0.85rem;
+      color: #ff4d4d;
+      padding: 12px 8px;
+      border: 1px dashed #ff4d4d;
+      border-radius: 8px;
+    }
+
+    .node-label {
+      display: block;
+      font-size: 0.65rem;
+      text-align: center;
+      color: #aaa;
+      margin-top: 4px;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.8); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin: 1.5rem 0;
+      flex-wrap: wrap;
+    }
+
+    .controls input {
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #1a1a1a;
+      color: #fff;
+      font-size: 1rem;
+      width: 140px;
+    }
+
+    .controls button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      background: #00d4ff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.2s;
+    }
+
+    .controls button:hover { opacity: 0.8; }
+
+    .controls button.danger {
+      background: #ff4d4d;
+      color: #fff;
+    }
+
+    .controls button.warning {
+      background: #ff9900;
+      color: #000;
+    }
+
+    .explanation {
+      max-width: 500px;
+      margin: 1rem auto;
+      background: #1a1a1a;
+      border-left: 3px solid #00d4ff;
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      color: #cccccc;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .legend {
+      display: flex;
+      gap: 1.5rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+      font-size: 0.85rem;
+      color: #aaa;
+      flex-wrap: wrap;
+    }
+
+    .legend span { display: flex; align-items: center; gap: 6px; }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+
+    .dot.head { background: #00d4ff; }
+    .dot.tail { border: 2px solid #ff9900; background: transparent; }
+    .dot.null { border: 2px dashed #ff4d4d; background: transparent; }
+
+    .empty-msg {
+      color: #555;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #00d4ff;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+
+    .back-link:hover { text-decoration: underline; }
+
+    h1 { text-align: center; margin-bottom: 0.3rem; }
+    .subtitle { text-align: center; color: #aaa; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+
+  <a href="../index.html" class="back-link">← Back to Home</a>
+
+  <h1>Linked List</h1>
+  <p class="subtitle">A chain of nodes where each node points to the next</p>
+
+  <div class="controls">
+    <input type="text" id="ll-input" placeholder="Enter a value" maxlength="10" />
+    <button onclick="addToHead()">Add to Head</button>
+    <button class="warning" onclick="addToTail()">Add to Tail</button>
+    <button class="danger" onclick="removeHead()">Remove Head</button>
+    <button onclick="clearLL()">Clear</button>
+  </div>
+
+  <div class="explanation" id="explanation">
+    A linked list is a chain of <strong>nodes</strong>. Each node holds a <strong>value</strong> and a <strong>pointer</strong> to the next node.
+    The last node points to <strong>null</strong> — the end of the list.
+  </div>
+
+  <div class="legend">
+    <span><div class="dot head"></div> Head (start)</span>
+    <span><div class="dot tail"></div> Tail (end)</span>
+    <span><div class="dot null"></div> Null (no next node)</span>
+  </div>
+
+  <div class="ll-container" id="ll-display">
+    <p class="empty-msg">Linked list is empty</p>
+  </div>
+
+  <script>
+    let list = [];
+
+    function updateDisplay() {
+      const display = document.getElementById('ll-display');
+      display.innerHTML = '';
+
+      if (list.length === 0) {
+        display.innerHTML = '<p class="empty-msg">Linked list is empty</p>';
+        return;
+      }
+
+      list.forEach((val, i) => {
+        const nodeWrapper = document.createElement('div');
+        nodeWrapper.style.display = 'flex';
+        nodeWrapper.style.flexDirection = 'column';
+        nodeWrapper.style.alignItems = 'center';
+
+        const node = document.createElement('div');
+        node.classList.add('node');
+        if (i === 0) node.classList.add('head');
+        if (i === list.length - 1) node.classList.add('tail');
+
+        const isLast = i === list.length - 1;
+
+        node.innerHTML = `
+          <div class="node-box">
+            <div class="node-value">${val}</div>
+            <div class="node-pointer">${isLast ? 'null' : 'next →'}</div>
+          </div>
+        `;
+
+        let label = '';
+        if (i === 0 && list.length === 1) label = 'Head & Tail';
+        else if (i === 0) label = 'Head';
+        else if (i === list.length - 1) label = 'Tail';
+
+        nodeWrapper.appendChild(node);
+        if (label) {
+          const lbl = document.createElement('span');
+          lbl.classList.add('node-label');
+          lbl.textContent = label;
+          nodeWrapper.appendChild(lbl);
+        }
+
+        display.appendChild(nodeWrapper);
+
+        // Arrow between nodes
+        if (i < list.length - 1) {
+          const arrow = document.createElement('div');
+          arrow.classList.add('node-arrow');
+          arrow.textContent = '→';
+          display.appendChild(arrow);
+        }
+
+        // Null at the end
+        if (isLast) {
+          const arrow = document.createElement('div');
+          arrow.classList.add('node-arrow');
+          arrow.textContent = '→';
+          display.appendChild(arrow);
+
+          const nullLabel = document.createElement('div');
+          nullLabel.classList.add('null-label');
+          nullLabel.textContent = 'null';
+          display.appendChild(nullLabel);
+        }
+      });
+    }
+
+    function addToHead() {
+      const input = document.getElementById('ll-input');
+      const val = input.value.trim();
+      if (!val) return;
+
+      list.unshift(val);
+      input.value = '';
+      updateDisplay();
+      document.getElementById('explanation').innerHTML =
+        `<strong>Add to Head "${val}"</strong> — inserted at the START of the list. The new node becomes the head and points to the previous head. Time complexity: <strong>O(1)</strong>`;
+    }
+
+    function addToTail() {
+      const input = document.getElementById('ll-input');
+      const val = input.value.trim();
+      if (!val) return;
+
+      list.push(val);
+      input.value = '';
+      updateDisplay();
+      document.getElementById('explanation').innerHTML =
+        `<strong>Add to Tail "${val}"</strong> — inserted at the END of the list. We traverse to the last node and update its pointer. Time complexity: <strong>O(n)</strong>`;
+    }
+
+    function removeHead() {
+      if (list.length === 0) {
+        document.getElementById('explanation').innerHTML =
+          `<strong>List is empty!</strong> — Nothing to remove.`;
+        return;
+      }
+      const removed = list.shift();
+      updateDisplay();
+      document.getElementById('explanation').innerHTML =
+        `<strong>Remove Head "${removed}"</strong> — the head node is removed and the next node becomes the new head. Time complexity: <strong>O(1)</strong>`;
+    }
+
+    function clearLL() {
+      list = [];
+      updateDisplay();
+      document.getElementById('explanation').innerHTML =
+        `List cleared. Add a value to get started.`;
+    }
+
+    document.getElementById('ll-input').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') addToTail();
+    });
+  </script>
+
+</body>
+</html>

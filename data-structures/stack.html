@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Stack Visualizer</title>
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    .stack-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 2rem auto;
+      width: 200px;
+    }
+
+    .stack-item {
+      width: 100%;
+      padding: 12px;
+      background: #1a1a1a;
+      border: 1px solid #00d4ff;
+      border-radius: 8px;
+      text-align: center;
+      font-size: 1rem;
+      margin-bottom: 6px;
+      animation: slideIn 0.3s ease;
+    }
+
+    .stack-item.top {
+      background: #00d4ff;
+      color: #000;
+      font-weight: bold;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin: 1.5rem 0;
+      flex-wrap: wrap;
+    }
+
+    .controls input {
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #1a1a1a;
+      color: #fff;
+      font-size: 1rem;
+      width: 140px;
+    }
+
+    .controls button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      background: #00d4ff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.2s;
+    }
+
+    .controls button:hover { opacity: 0.8; }
+
+    .controls button.danger {
+      background: #ff4d4d;
+      color: #fff;
+    }
+
+    .explanation {
+      max-width: 500px;
+      margin: 1rem auto;
+      background: #1a1a1a;
+      border-left: 3px solid #00d4ff;
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      color: #cccccc;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .empty-msg {
+      color: #555;
+      font-size: 0.9rem;
+      margin-top: 1rem;
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #00d4ff;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+
+    .back-link:hover { text-decoration: underline; }
+
+    h1 { text-align: center; margin-bottom: 0.3rem; }
+    .subtitle { text-align: center; color: #aaa; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+
+  <a href="../index.html" class="back-link">← Back to Home</a>
+
+  <h1>Stack</h1>
+  <p class="subtitle">Last In, First Out (LIFO)</p>
+
+  <div class="controls">
+    <input type="text" id="stack-input" placeholder="Enter a value" maxlength="10" />
+    <button onclick="pushStack()">Push</button>
+    <button class="danger" onclick="popStack()">Pop</button>
+    <button onclick="clearStack()">Clear</button>
+  </div>
+
+  <div class="explanation" id="explanation">
+    Push a value to add it to the top of the stack. Pop removes the top element. The stack follows <strong>LIFO</strong> — the last item pushed is the first one popped.
+  </div>
+
+  <div class="stack-container" id="stack-display">
+    <p class="empty-msg">Stack is empty</p>
+  </div>
+
+  <script>
+    let stack = [];
+
+    function updateDisplay() {
+      const display = document.getElementById('stack-display');
+      display.innerHTML = '';
+
+      if (stack.length === 0) {
+        display.innerHTML = '<p class="empty-msg">Stack is empty</p>';
+        return;
+      }
+
+      // Render top to bottom
+      for (let i = stack.length - 1; i >= 0; i--) {
+        const item = document.createElement('div');
+        item.classList.add('stack-item');
+        if (i === stack.length - 1) item.classList.add('top');
+        item.textContent = i === stack.length - 1
+          ? `${stack[i]}  ← TOP`
+          : stack[i];
+        display.appendChild(item);
+      }
+    }
+
+    function pushStack() {
+      const input = document.getElementById('stack-input');
+      const val = input.value.trim();
+      if (!val) return;
+
+      stack.push(val);
+      input.value = '';
+      updateDisplay();
+      document.getElementById('explanation').innerHTML =
+        `<strong>Push "${val}"</strong> — added to the TOP of the stack. Stack size is now ${stack.length}. Time complexity: <strong>O(1)</strong>`;
+    }
+
+    function popStack() {
+      if (stack.length === 0) {
+        document.getElementById('explanation').innerHTML =
+          `<strong>Stack Underflow!</strong> — Can't pop from an empty stack.`;
+        return;
+      }
+      const removed = stack.pop();
+      updateDisplay();
+      document.getElementById('explanation').innerHTML =
+        `<strong>Pop "${removed}"</strong> — removed from the TOP. Stack size is now ${stack.length}. Time complexity: <strong>O(1)</strong>`;
+    }
+
+    function clearStack() {
+      stack = [];
+      updateDisplay();
+      document.getElementById('explanation').innerHTML =
+        `Stack cleared. Push a value to get started.`;
+    }
+
+    // Allow pressing Enter to push
+    document.getElementById('stack-input').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') pushStack();
+    });
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Binary Tree Visualizer</title>
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    canvas {
+      display: block;
+      margin: 1rem auto;
+      border-radius: 12px;
+      background: #1a1a1a;
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin: 1.5rem 0;
+      flex-wrap: wrap;
+    }
+
+    .controls input {
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #1a1a1a;
+      color: #fff;
+      font-size: 1rem;
+      width: 140px;
+    }
+
+    .controls button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      background: #00d4ff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.2s;
+    }
+
+    .controls button:hover { opacity: 0.8; }
+
+    .controls button.danger {
+      background: #ff4d4d;
+      color: #fff;
+    }
+
+    .explanation {
+      max-width: 500px;
+      margin: 1rem auto;
+      background: #1a1a1a;
+      border-left: 3px solid #00d4ff;
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      color: #cccccc;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #00d4ff;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+
+    .back-link:hover { text-decoration: underline; }
+
+    h1 { text-align: center; margin-bottom: 0.3rem; }
+    .subtitle { text-align: center; color: #aaa; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+
+  <a href="../index.html" class="back-link">← Back to Home</a>
+
+  <h1>Binary Search Tree</h1>
+  <p class="subtitle">Each node has at most two children — left (smaller) and right (larger)</p>
+
+  <div class="controls">
+    <input type="number" id="tree-input" placeholder="Enter a number" />
+    <button onclick="insertNode()">Insert</button>
+    <button onclick="searchNode()">Search</button>
+    <button class="danger" onclick="clearTree()">Clear</button>
+  </div>
+
+  <div class="explanation" id="explanation">
+    A <strong>Binary Search Tree</strong> places values smaller than the root to the <strong>left</strong>
+    and larger values to the <strong>right</strong>. This makes searching very fast — <strong>O(log n)</strong> average.
+  </div>
+
+  <canvas id="tree-canvas" width="700" height="400"></canvas>
+
+  <script>
+    class Node {
+      constructor(val) {
+        this.val = val;
+        this.left = null;
+        this.right = null;
+      }
+    }
+
+    let root = null;
+    let highlightedVal = null;
+    let searchPath = [];
+
+    function insert(node, val) {
+      if (!node) return new Node(val);
+      if (val < node.val) node.left = insert(node.left, val);
+      else if (val > node.val) node.right = insert(node.right, val);
+      return node;
+    }
+
+    function search(node, val, path = []) {
+      if (!node) return path;
+      path.push(node.val);
+      if (val === node.val) return path;
+      if (val < node.val) return search(node.left, val, path);
+      return search(node.right, val, path);
+    }
+
+    function insertNode() {
+      const input = document.getElementById('tree-input');
+      const val = parseInt(input.value);
+      if (isNaN(val)) return;
+
+      highlightedVal = null;
+      searchPath = [];
+
+      if (!root) {
+        root = new Node(val);
+        document.getElementById('explanation').innerHTML =
+          `<strong>Insert ${val}</strong> — tree was empty, ${val} becomes the <strong>root</strong>.`;
+      } else {
+        const direction = val < root.val ? 'left' : 'right';
+        root = insert(root, val);
+        document.getElementById('explanation').innerHTML =
+          `<strong>Insert ${val}</strong> — compared with each node, going <strong>${direction}</strong> when smaller and <strong>right</strong> when larger until an empty spot was found. Time complexity: <strong>O(log n)</strong> avg`;
+      }
+
+      input.value = '';
+      drawTree();
+    }
+
+    function searchNode() {
+      const input = document.getElementById('tree-input');
+      const val = parseInt(input.value);
+      if (isNaN(val) || !root) return;
+
+      searchPath = search(root, val);
+      highlightedVal = searchPath[searchPath.length - 1] === val ? val : null;
+
+      if (highlightedVal !== null) {
+        document.getElementById('explanation').innerHTML =
+          `<strong>Found ${val}!</strong> — searched path: ${searchPath.join(' → ')}. Visited <strong>${searchPath.length}</strong> node(s). Time complexity: <strong>O(log n)</strong> avg`;
+      } else {
+        document.getElementById('explanation').innerHTML =
+          `<strong>${val} not found.</strong> — searched path: ${searchPath.join(' → ')} → null.`;
+      }
+
+      input.value = '';
+      drawTree();
+    }
+
+    function clearTree() {
+      root = null;
+      highlightedVal = null;
+      searchPath = [];
+      document.getElementById('explanation').innerHTML =
+        `Tree cleared. Insert a number to get started.`;
+      drawTree();
+    }
+
+    // Drawing
+    function drawTree() {
+      const canvas = document.getElementById('tree-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (!root) {
+        ctx.fillStyle = '#555';
+        ctx.font = '14px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('Tree is empty — insert a number above', canvas.width / 2, canvas.height / 2);
+        return;
+      }
+
+      drawNode(ctx, root, canvas.width / 2, 50, canvas.width / 4);
+    }
+
+    function drawNode(ctx, node, x, y, offset) {
+      if (!node) return;
+
+      const radius = 22;
+
+      // Draw edges first
+      if (node.left) {
+        const lx = x - offset;
+        const ly = y + 80;
+        ctx.beginPath();
+        ctx.moveTo(x, y + radius);
+        ctx.lineTo(lx, ly - radius);
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        drawNode(ctx, node.left, lx, ly, offset / 2);
+      }
+
+      if (node.right) {
+        const rx = x + offset;
+        const ry = y + 80;
+        ctx.beginPath();
+        ctx.moveTo(x, y + radius);
+        ctx.lineTo(rx, ry - radius);
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        drawNode(ctx, node.right, rx, ry, offset / 2);
+      }
+
+      // Draw circle
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+
+      if (node.val === highlightedVal) {
+        ctx.fillStyle = '#00ff88';
+      } else if (searchPath.includes(node.val)) {
+        ctx.fillStyle = '#ff9900';
+      } else if (node === root) {
+        ctx.fillStyle = '#00d4ff';
+      } else {
+        ctx.fillStyle = '#2a2a2a';
+      }
+
+      ctx.fill();
+      ctx.strokeStyle = node === root ? '#00d4ff' : '#444';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Draw value
+      ctx.fillStyle = node === root || node.val === highlightedVal ? '#000' : '#fff';
+      ctx.font = 'bold 13px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(node.val, x, y);
+    }
+
+    document.getElementById('tree-input').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') insertNode();
+    });
+
+    drawTree();
+  </script>
+
+</body>
+</html>

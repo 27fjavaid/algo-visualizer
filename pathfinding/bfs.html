@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BFS Pathfinding</title>
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    .grid-container {
+      display: flex;
+      justify-content: center;
+      margin: 1.5rem auto;
+    }
+
+    .grid {
+      display: inline-grid;
+      grid-template-columns: repeat(20, 28px);
+      gap: 2px;
+    }
+
+    .cell {
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      background: #1a1a1a;
+      border: 1px solid #222;
+      cursor: pointer;
+      transition: background 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      font-weight: bold;
+    }
+
+    .cell.wall    { background: #444; border-color: #555; }
+    .cell.start   { background: #00d4ff; border-color: #00d4ff; color: #000; }
+    .cell.end     { background: #ff4d4d; border-color: #ff4d4d; color: #000; }
+    .cell.visited { background: #00d4ff22; border-color: #00d4ff44; }
+    .cell.path    { background: #00ff88; border-color: #00ff88; }
+    .cell.frontier{ background: #ff990044; border-color: #ff9900; }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin: 1rem 0;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .controls button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      background: #00d4ff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.2s;
+    }
+
+    .controls button:hover { opacity: 0.8; }
+    .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .controls button.danger  { background: #ff4d4d; color: #fff; }
+    .controls button.warning { background: #ff9900; color: #000; }
+    .controls button.active  { background: #00ff88; color: #000; }
+
+    .mode-display {
+      font-size: 0.9rem;
+      color: #aaa;
+      text-align: center;
+      margin-bottom: 0.5rem;
+    }
+
+    .mode-display span {
+      color: #00d4ff;
+      font-weight: bold;
+    }
+
+    .explanation {
+      max-width: 600px;
+      margin: 1rem auto;
+      background: #1a1a1a;
+      border-left: 3px solid #00d4ff;
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      color: #cccccc;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .legend {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+      font-size: 0.8rem;
+      color: #aaa;
+      flex-wrap: wrap;
+    }
+
+    .legend span { display: flex; align-items: center; gap: 5px; }
+    .dot { width: 14px; height: 14px; border-radius: 3px; }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: #aaa;
+    }
+
+    .speed-control input { width: 100px; accent-color: #00d4ff; }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #00d4ff;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+
+    .back-link:hover { text-decoration: underline; }
+    h1 { text-align: center; margin-bottom: 0.3rem; }
+    .subtitle { text-align: center; color: #aaa; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+
+  <a href="../index.html" class="back-link">← Back to Home</a>
+
+  <h1>BFS Pathfinding</h1>
+  <p class="subtitle">Explores all neighbors level by level — always finds the shortest path</p>
+
+  <div class="controls">
+    <button onclick="setMode('wall')"    id="btn-wall">Draw Walls</button>
+    <button onclick="setMode('start')"  id="btn-start" class="warning">Set Start</button>
+    <button onclick="setMode('end')"    id="btn-end" class="danger">Set End</button>
+    <button onclick="startBFS()"        id="run-btn">Run BFS</button>
+    <button onclick="clearPath()"       >Clear Path</button>
+    <button onclick="resetGrid()"       class="danger">Reset Grid</button>
+    <div class="speed-control">
+      <label>Speed:</label>
+      <input type="range" id="speed" min="1" max="10" value="7" />
+    </div>
+  </div>
+
+  <div class="mode-display">Mode: <span id="mode-label">Draw Walls</span></div>
+
+  <div class="legend">
+    <span><div class="dot" style="background:#00d4ff"></div> Start</span>
+    <span><div class="dot" style="background:#ff4d4d"></div> End</span>
+    <span><div class="dot" style="background:#444"></div> Wall</span>
+    <span><div class="dot" style="background:#ff990044;border:1px solid #ff9900"></div> Frontier</span>
+    <span><div class="dot" style="background:#00d4ff22;border:1px solid #00d4ff44"></div> Visited</span>
+    <span><div class="dot" style="background:#00ff88"></div> Path</span>
+  </div>
+
+  <div class="grid-container">
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="explanation" id="explanation">
+    <strong>BFS (Breadth First Search)</strong> explores cells in order of distance from the start —
+    visiting all cells 1 step away before 2 steps, 2 before 3, etc.
+    This guarantees the <strong>shortest path</strong> is always found.
+    <br><br>
+    <strong>How to use:</strong> Draw walls, set a start and end point, then click Run BFS!
+  </div>
+
+  <script>
+    const ROWS = 15;
+    const COLS = 20;
+    let grid = [];
+    let startCell = null;
+    let endCell = null;
+    let mode = 'wall';
+    let running = false;
+    let mouseDown = false;
+
+    // Build the grid
+    function buildGrid() {
+      const gridEl = document.getElementById('grid');
+      gridEl.innerHTML = '';
+      grid = [];
+
+      for (let r = 0; r < ROWS; r++) {
+        grid[r] = [];
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement('div');
+          cell.classList.add('cell');
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+
+          cell.addEventListener('mousedown', () => { mouseDown = true; handleCell(r, c); });
+          cell.addEventListener('mouseenter', () => { if (mouseDown) handleCell(r, c); });
+          cell.addEventListener('mouseup', () => mouseDown = false);
+
+          gridEl.appendChild(cell);
+          grid[r][c] = { el: cell, wall: false, visited: false, parent: null };
+        }
+      }
+
+      // Set default start and end
+      setStart(7, 3);
+      setEnd(7, 16);
+    }
+
+    document.addEventListener('mouseup', () => mouseDown = false);
+
+    function handleCell(r, c) {
+      if (running) return;
+      const cell = grid[r][c];
+
+      if (mode === 'wall') {
+        if (cell.el.classList.contains('start') || cell.el.classList.contains('end')) return;
+        cell.wall = !cell.wall;
+        cell.el.classList.toggle('wall', cell.wall);
+      } else if (mode === 'start') {
+        if (startCell) {
+          grid[startCell.r][startCell.c].el.classList.remove('start');
+        }
+        setStart(r, c);
+      } else if (mode === 'end') {
+        if (endCell) {
+          grid[endCell.r][endCell.c].el.classList.remove('end');
+        }
+        setEnd(r, c);
+      }
+    }
+
+    function setStart(r, c) {
+      grid[r][c].wall = false;
+      grid[r][c].el.classList.remove('wall');
+      grid[r][c].el.classList.add('start');
+      grid[r][c].el.textContent = 'S';
+      startCell = { r, c };
+    }
+
+    function setEnd(r, c) {
+      grid[r][c].wall = false;
+      grid[r][c].el.classList.remove('wall');
+      grid[r][c].el.classList.add('end');
+      grid[r][c].el.textContent = 'E';
+      endCell = { r, c };
+    }
+
+    function setMode(m) {
+      mode = m;
+      const labels = { wall: 'Draw Walls', start: 'Set Start', end: 'Set End' };
+      document.getElementById('mode-label').textContent = labels[m];
+    }
+
+    function clearPath() {
+      if (running) return;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = grid[r][c];
+          cell.visited = false;
+          cell.parent = null;
+          cell.el.classList.remove('visited', 'path', 'frontier');
+        }
+      }
+      document.getElementById('explanation').innerHTML =
+        `Path cleared. Click <strong>Run BFS</strong> to search again.`;
+    }
+
+    function resetGrid() {
+      if (running) return;
+      startCell = null;
+      endCell = null;
+      buildGrid();
+      document.getElementById('explanation').innerHTML =
+        `Grid reset. Draw walls, set start/end, then Run BFS!`;
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function getDelay() {
+      return Math.floor(200 / document.getElementById('speed').value);
+    }
+
+    function getNeighbors(r, c) {
+      const neighbors = [];
+      const dirs = [[-1,0],[1,0],[0,-1],[0,1]]; // up, down, left, right
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+          neighbors.push({ r: nr, c: nc });
+        }
+      }
+      return neighbors;
+    }
+
+    async function startBFS() {
+      if (running) return;
+      if (!startCell || !endCell) {
+        document.getElementById('explanation').innerHTML =
+          `Please set a <strong>Start</strong> and <strong>End</strong> point first!`;
+        return;
+      }
+
+      clearPath();
+      running = true;
+      document.getElementById('run-btn').disabled = true;
+
+      // THE ALGORITHM
+      // BFS uses a QUEUE — first in first out
+      // We add the start cell and process neighbors level by level
+      const queue = [startCell];
+      grid[startCell.r][startCell.c].visited = true;
+      let steps = 0;
+      let found = false;
+
+      while (queue.length > 0) {
+        const current = queue.shift(); // dequeue from front
+        steps++;
+
+        // Highlight current frontier
+        if (!(current.r === startCell.r && current.c === startCell.c) &&
+            !(current.r === endCell.r && current.c === endCell.c)) {
+          grid[current.r][current.c].el.classList.remove('frontier');
+          grid[current.r][current.c].el.classList.add('visited');
+        }
+
+        // Check if we reached the end
+        if (current.r === endCell.r && current.c === endCell.c) {
+          found = true;
+          break;
+        }
+
+        // Add all unvisited neighbors to the queue
+        for (const neighbor of getNeighbors(current.r, current.c)) {
+          const cell = grid[neighbor.r][neighbor.c];
+          if (!cell.visited && !cell.wall) {
+            cell.visited = true;
+            cell.parent = current; // remember where we came from
+            queue.push(neighbor);
+
+            if (!(neighbor.r === endCell.r && neighbor.c === endCell.c)) {
+              cell.el.classList.add('frontier');
+            }
+          }
+        }
+
+        await sleep(getDelay());
+      }
+
+      if (found) {
+        // Trace back the path using parent pointers
+        let pathLength = 0;
+        let current = endCell;
+        while (current) {
+          const cell = grid[current.r][current.c];
+          if (!cell.el.classList.contains('start') && !cell.el.classList.contains('end')) {
+            cell.el.classList.remove('visited', 'frontier');
+            cell.el.classList.add('path');
+          }
+          current = cell.parent;
+          pathLength++;
+          await sleep(30);
+        }
+
+        document.getElementById('explanation').innerHTML =
+          `<strong>Path found!</strong> — BFS explored <strong>${steps}</strong> cells and found a path of length <strong>${pathLength - 1}</strong> steps.
+          BFS <strong>guarantees the shortest path</strong> because it explores level by level. Time complexity: <strong>O(V + E)</strong>`;
+      } else {
+        document.getElementById('explanation').innerHTML =
+          `<strong>No path found!</strong> — BFS explored all <strong>${steps}</strong> reachable cells but couldn't reach the end. The end is completely blocked by walls.`;
+      }
+
+      running = false;
+      document.getElementById('run-btn').disabled = false;
+    }
+
+    buildGrid();
+  </script>
+
+</body>
+</html>

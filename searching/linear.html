@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Linear Search Visualizer</title>
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    .array-container {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 2rem auto;
+      max-width: 700px;
+    }
+
+    .array-item {
+      width: 52px;
+      height: 52px;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      font-weight: bold;
+      background: #1a1a1a;
+      transition: all 0.3s ease;
+      position: relative;
+    }
+
+    .array-item .index {
+      font-size: 0.6rem;
+      color: #555;
+      font-weight: normal;
+      position: absolute;
+      bottom: 4px;
+    }
+
+    .array-item.checking {
+      background: #ff990033;
+      border-color: #ff9900;
+      color: #ff9900;
+      transform: scale(1.1);
+    }
+
+    .array-item.found {
+      background: #00ff8833;
+      border-color: #00ff88;
+      color: #00ff88;
+      transform: scale(1.15);
+    }
+
+    .array-item.visited {
+      background: #ffffff11;
+      border-color: #444;
+      color: #555;
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin: 1.5rem 0;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .controls input[type="number"] {
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #1a1a1a;
+      color: #fff;
+      font-size: 1rem;
+      width: 120px;
+    }
+
+    .controls button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      background: #00d4ff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.2s;
+    }
+
+    .controls button:hover { opacity: 0.8; }
+    .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .controls button.danger { background: #ff4d4d; color: #fff; }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: #aaa;
+    }
+
+    .speed-control input { width: 100px; accent-color: #00d4ff; }
+
+    .explanation {
+      max-width: 500px;
+      margin: 1rem auto;
+      background: #1a1a1a;
+      border-left: 3px solid #00d4ff;
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      color: #cccccc;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .legend {
+      display: flex;
+      gap: 1.5rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+      font-size: 0.85rem;
+      color: #aaa;
+      flex-wrap: wrap;
+    }
+
+    .legend span { display: flex; align-items: center; gap: 6px; }
+    .dot { width: 12px; height: 12px; border-radius: 3px; }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #00d4ff;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+
+    .back-link:hover { text-decoration: underline; }
+    h1 { text-align: center; margin-bottom: 0.3rem; }
+    .subtitle { text-align: center; color: #aaa; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+
+  <a href="../index.html" class="back-link">← Back to Home</a>
+
+  <h1>Linear Search</h1>
+  <p class="subtitle">Check every element one by one until found</p>
+
+  <div class="controls">
+    <button onclick="generateArray()">Generate New Array</button>
+    <input type="number" id="search-input" placeholder="Search value" />
+    <button id="search-btn" onclick="startSearch()">Search</button>
+    <button class="danger" onclick="resetArray()">Reset</button>
+    <div class="speed-control">
+      <label>Speed:</label>
+      <input type="range" id="speed" min="1" max="10" value="5" />
+    </div>
+  </div>
+
+  <div class="explanation" id="explanation">
+    <strong>Linear Search</strong> checks each element one at a time from left to right.
+    No sorting required — works on any array.
+    Time complexity: <strong>O(n)</strong> — in the worst case checks every element.
+  </div>
+
+  <div class="legend">
+    <span><div class="dot" style="background:#1a1a1a;border:1px solid #2a2a2a"></div> Unchecked</span>
+    <span><div class="dot" style="background:#ff990033;border:1px solid #ff9900"></div> Checking</span>
+    <span><div class="dot" style="background:#ffffff11;border:1px solid #444"></div> Visited</span>
+    <span><div class="dot" style="background:#00ff8833;border:1px solid #00ff88"></div> Found</span>
+  </div>
+
+  <div class="array-container" id="array-display"></div>
+
+  <script>
+    let array = [];
+    let originalArray = [];
+    let searching = false;
+
+    // Generate a random array of 15 numbers between 1 and 99
+    function generateArray() {
+      if (searching) return;
+      array = Array.from({ length: 15 }, () => Math.floor(Math.random() * 99) + 1);
+      originalArray = [...array];
+      renderArray(array, -1, [], false);
+      document.getElementById('explanation').innerHTML =
+        `New array generated. Enter a number and click <strong>Search</strong> to find it!<br>
+        <strong>Tip:</strong> Try searching for <strong>${array[Math.floor(Math.random() * array.length)]}</strong> — it's in the array!`;
+    }
+
+    function resetArray() {
+      if (searching) return;
+      array = [...originalArray];
+      renderArray(array, -1, [], false);
+      document.getElementById('explanation').innerHTML =
+        `Array reset. Enter a number and click <strong>Search</strong>.`;
+    }
+
+    // Render the array with colored states
+    // currentIdx = currently checking
+    // visitedIndices = already checked
+    // foundIdx = index where value was found
+    function renderArray(arr, currentIdx, visitedIndices, found) {
+      const display = document.getElementById('array-display');
+      display.innerHTML = '';
+
+      arr.forEach((val, i) => {
+        const item = document.createElement('div');
+        item.classList.add('array-item');
+
+        if (found && i === currentIdx) {
+          // This element was found
+          item.classList.add('found');
+        } else if (i === currentIdx) {
+          // Currently being checked
+          item.classList.add('checking');
+        } else if (visitedIndices.includes(i)) {
+          // Already checked, not found
+          item.classList.add('visited');
+        }
+
+        item.innerHTML = `${val}<span class="index">${i}</span>`;
+        display.appendChild(item);
+      });
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function getDelay() {
+      return Math.floor(600 / document.getElementById('speed').value);
+    }
+
+    async function startSearch() {
+      if (searching || array.length === 0) return;
+
+      const target = parseInt(document.getElementById('search-input').value);
+      if (isNaN(target)) {
+        document.getElementById('explanation').innerHTML =
+          `Please enter a number to search for.`;
+        return;
+      }
+
+      searching = true;
+      document.getElementById('search-btn').disabled = true;
+
+      const visited = [];
+
+      // THE ALGORITHM — go through each element one by one
+      for (let i = 0; i < array.length; i++) {
+
+        // Highlight current element being checked
+        renderArray(array, i, visited, false);
+        document.getElementById('explanation').innerHTML =
+          `<strong>Checking index ${i}</strong> — is <strong>${array[i]}</strong> equal to <strong>${target}</strong>? ${array[i] === target ? '✅ Yes!' : '❌ No, keep going.'}`;
+        await sleep(getDelay());
+
+        // Found it!
+        if (array[i] === target) {
+          renderArray(array, i, visited, true);
+          document.getElementById('explanation').innerHTML =
+            `<strong>Found ${target} at index ${i}!</strong> — checked <strong>${i + 1}</strong> element(s) out of ${array.length}. 
+            Time complexity: <strong>O(n)</strong> worst case.`;
+          searching = false;
+          document.getElementById('search-btn').disabled = false;
+          return;
+        }
+
+        // Mark as visited and move on
+        visited.push(i);
+      }
+
+      // Not found
+      renderArray(array, -1, visited, false);
+      document.getElementById('explanation').innerHTML =
+        `<strong>${target} not found</strong> — checked all <strong>${array.length}</strong> elements. 
+        This is the worst case: <strong>O(n)</strong>.`;
+
+      searching = false;
+      document.getElementById('search-btn').disabled = false;
+    }
+
+    document.getElementById('search-input').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') startSearch();
+    });
+
+    generateArray();
+  </script>
+
+</body>
+</html>

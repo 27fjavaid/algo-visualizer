@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Graph Visualizer</title>
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    canvas {
+      display: block;
+      margin: 1rem auto;
+      border-radius: 12px;
+      background: #1a1a1a;
+      cursor: crosshair;
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin: 1.5rem 0;
+      flex-wrap: wrap;
+    }
+
+    .controls input {
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #1a1a1a;
+      color: #fff;
+      font-size: 1rem;
+      width: 120px;
+    }
+
+    .controls button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      background: #00d4ff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.2s;
+    }
+
+    .controls button:hover { opacity: 0.8; }
+    .controls button.danger { background: #ff4d4d; color: #fff; }
+    .controls button.warning { background: #ff9900; color: #000; }
+    .controls button.active { background: #00ff88; color: #000; }
+
+    .explanation {
+      max-width: 500px;
+      margin: 1rem auto;
+      background: #1a1a1a;
+      border-left: 3px solid #00d4ff;
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      color: #cccccc;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .legend {
+      display: flex;
+      gap: 1.5rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+      font-size: 0.85rem;
+      color: #aaa;
+      flex-wrap: wrap;
+    }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #00d4ff;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+
+    .back-link:hover { text-decoration: underline; }
+    h1 { text-align: center; margin-bottom: 0.3rem; }
+    .subtitle { text-align: center; color: #aaa; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+
+  <a href="../index.html" class="back-link">← Back to Home</a>
+
+  <h1>Graph</h1>
+  <p class="subtitle">Nodes connected by edges — used in maps, networks, and social graphs</p>
+
+  <div class="controls">
+    <input type="text" id="node-name" placeholder="Node name" maxlength="6" />
+    <button onclick="addNode()">Add Node</button>
+    <button class="warning" id="edge-btn" onclick="toggleEdgeMode()">Connect Mode</button>
+    <button class="danger" onclick="clearGraph()">Clear</button>
+  </div>
+
+  <div class="explanation" id="explanation">
+    A <strong>graph</strong> is a set of <strong>nodes</strong> connected by <strong>edges</strong>.
+    Add nodes, then use <strong>Connect Mode</strong> to draw edges between them by clicking two nodes.
+    Used in GPS, social networks, and the internet.
+  </div>
+
+  <div class="legend">
+    <span>🟦 Add Node to place a node</span>
+    <span>🟩 Connect Mode: click two nodes to connect</span>
+    <span>🟥 Right click a node to delete it</span>
+  </div>
+
+  <canvas id="graph-canvas" width="700" height="420"></canvas>
+
+  <script>
+    const canvas = document.getElementById('graph-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let nodes = [];
+    let edges = [];
+    let edgeMode = false;
+    let selectedNode = null;
+    let dragging = null;
+    let dragOffset = { x: 0, y: 0 };
+    let dragMoved = false;
+
+    function addNode() {
+      const input = document.getElementById('node-name');
+      const name = input.value.trim() || `N${nodes.length + 1}`;
+      const x = 150 + Math.random() * 400;
+      const y = 80 + Math.random() * 260;
+      nodes.push({ id: Date.now(), name, x, y });
+      input.value = '';
+      document.getElementById('explanation').innerHTML =
+        `<strong>Node "${name}" added.</strong> Switch to <strong>Connect Mode</strong> to draw edges between nodes.`;
+      draw();
+    }
+
+    function toggleEdgeMode() {
+      edgeMode = !edgeMode;
+      selectedNode = null;
+      const btn = document.getElementById('edge-btn');
+      btn.textContent = edgeMode ? '✅ Connect Mode ON' : 'Connect Mode';
+      btn.className = edgeMode ? 'active' : 'warning';
+      canvas.style.cursor = edgeMode ? 'pointer' : 'crosshair';
+      document.getElementById('explanation').innerHTML = edgeMode
+        ? `<strong>Connect Mode ON</strong> — click a node to select it (turns orange), then click another node to connect them.`
+        : `<strong>Connect Mode OFF</strong> — drag nodes to reposition. Right click a node to delete it.`;
+      draw();
+    }
+
+    function clearGraph() {
+      nodes = [];
+      edges = [];
+      selectedNode = null;
+      edgeMode = false;
+      const btn = document.getElementById('edge-btn');
+      btn.textContent = 'Connect Mode';
+      btn.className = 'warning';
+      canvas.style.cursor = 'crosshair';
+      document.getElementById('explanation').innerHTML = `Graph cleared. Add nodes to get started.`;
+      draw();
+    }
+
+    function getNodeAt(x, y) {
+      return nodes.find(n => Math.hypot(n.x - x, n.y - y) < 24);
+    }
+
+    // Mouse down — start drag
+    canvas.addEventListener('mousedown', function(e) {
+      if (edgeMode) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const node = getNodeAt(x, y);
+      if (node) {
+        dragging = node;
+        dragMoved = false;
+        dragOffset = { x: x - node.x, y: y - node.y };
+      }
+    });
+
+    // Mouse move — drag node
+    canvas.addEventListener('mousemove', function(e) {
+      if (!dragging) return;
+      const rect = canvas.getBoundingClientRect();
+      dragging.x = e.clientX - rect.left - dragOffset.x;
+      dragging.y = e.clientY - rect.top - dragOffset.y;
+      dragMoved = true;
+      draw();
+    });
+
+    // Mouse up — stop drag
+    canvas.addEventListener('mouseup', function() {
+      dragging = null;
+    });
+
+    // Right click — delete node
+    canvas.addEventListener('contextmenu', function(e) {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const node = getNodeAt(x, y);
+      if (node) {
+        edges = edges.filter(ed => ed.from !== node.id && ed.to !== node.id);
+        nodes = nodes.filter(n => n.id !== node.id);
+        document.getElementById('explanation').innerHTML =
+          `<strong>Node "${node.name}" deleted</strong> along with all its edges.`;
+        draw();
+      }
+    });
+
+    // Click — connect mode logic
+    canvas.addEventListener('click', function(e) {
+      if (!edgeMode) return;
+      if (dragMoved) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const clicked = getNodeAt(x, y);
+      if (!clicked) return;
+
+      if (!selectedNode) {
+        selectedNode = clicked;
+        document.getElementById('explanation').innerHTML =
+          `<strong>"${clicked.name}" selected</strong> — now click another node to connect them.`;
+      } else {
+        if (selectedNode.id === clicked.id) {
+          selectedNode = null;
+          return;
+        }
+        const exists = edges.find(ed =>
+          (ed.from === selectedNode.id && ed.to === clicked.id) ||
+          (ed.from === clicked.id && ed.to === selectedNode.id)
+        );
+        if (!exists) {
+          edges.push({ from: selectedNode.id, to: clicked.id });
+          document.getElementById('explanation').innerHTML =
+            `<strong>Edge added</strong> between "${selectedNode.name}" and "${clicked.name}". Total edges: ${edges.length}.`;
+        } else {
+          document.getElementById('explanation').innerHTML =
+            `<strong>Edge already exists</strong> between "${selectedNode.name}" and "${clicked.name}".`;
+        }
+        selectedNode = null;
+      }
+      draw();
+    });
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (nodes.length === 0) {
+        ctx.fillStyle = '#555';
+        ctx.font = '14px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('Click Add Node to place nodes on the graph', canvas.width / 2, canvas.height / 2);
+        return;
+      }
+
+      // Draw edges
+      edges.forEach(edge => {
+        const from = nodes.find(n => n.id === edge.from);
+        const to = nodes.find(n => n.id === edge.to);
+        if (!from || !to) return;
+        ctx.beginPath();
+        ctx.moveTo(from.x, from.y);
+        ctx.lineTo(to.x, to.y);
+        ctx.strokeStyle = '#00d4ff44';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+
+      // Draw nodes
+      nodes.forEach(node => {
+        const isSelected = selectedNode && selectedNode.id === node.id;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, 22, 0, Math.PI * 2);
+        ctx.fillStyle = isSelected ? '#ff9900' : '#00d4ff';
+        ctx.fill();
+        ctx.strokeStyle = isSelected ? '#ffcc00' : '#0099bb';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#000';
+        ctx.font = 'bold 12px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(node.name, node.x, node.y);
+      });
+    }
+
+    document.getElementById('node-name').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') addNode();
+    });
+
+    draw();
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Selection Sort Visualizer</title>
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    canvas {
+      display: block;
+      margin: 1rem auto;
+      border-radius: 12px;
+      background: #1a1a1a;
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin: 1.5rem 0;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .controls button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      background: #00d4ff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.2s;
+    }
+
+    .controls button:hover { opacity: 0.8; }
+    .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .controls button.danger { background: #ff4d4d; color: #fff; }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: #aaa;
+    }
+
+    .speed-control input { width: 100px; accent-color: #00d4ff; }
+
+    .explanation {
+      max-width: 500px;
+      margin: 1rem auto;
+      background: #1a1a1a;
+      border-left: 3px solid #00d4ff;
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      color: #cccccc;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .legend {
+      display: flex;
+      gap: 1.5rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+      font-size: 0.85rem;
+      color: #aaa;
+      flex-wrap: wrap;
+    }
+
+    .legend span { display: flex; align-items: center; gap: 6px; }
+    .dot { width: 12px; height: 12px; border-radius: 3px; }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #00d4ff;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+
+    .back-link:hover { text-decoration: underline; }
+    h1 { text-align: center; margin-bottom: 0.3rem; }
+    .subtitle { text-align: center; color: #aaa; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+
+  <a href="../index.html" class="back-link">← Back to Home</a>
+
+  <h1>Selection Sort</h1>
+  <p class="subtitle">Find the smallest element and place it at the front — repeat</p>
+
+  <div class="controls">
+    <button onclick="generateArray()">Generate New Array</button>
+    <button id="sort-btn" onclick="startSort()">Sort</button>
+    <button class="danger" onclick="resetArray()">Reset</button>
+    <div class="speed-control">
+      <label>Speed:</label>
+      <input type="range" id="speed" min="1" max="10" value="5" />
+    </div>
+  </div>
+
+  <div class="explanation" id="explanation">
+    <strong>Selection Sort</strong> finds the smallest element in the unsorted portion
+    and swaps it to the front. Repeats until the array is sorted.
+    Time complexity: <strong>O(n²)</strong> always.
+  </div>
+
+  <div class="legend">
+    <span><div class="dot" style="background:#00d4ff"></div> Unsorted</span>
+    <span><div class="dot" style="background:#00ff88"></div> Sorted</span>
+    <span><div class="dot" style="background:#ff9900"></div> Current minimum</span>
+    <span><div class="dot" style="background:#ff4d4d"></div> Comparing</span>
+    <span><div class="dot" style="background:#aa44ff"></div> Swapping</span>
+  </div>
+
+  <canvas id="sort-canvas" width="700" height="340"></canvas>
+
+  <script>
+    const canvas = document.getElementById('sort-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let array = [];
+    let originalArray = [];
+    let sorting = false;
+
+    function generateArray() {
+      if (sorting) return;
+      array = Array.from({ length: 20 }, () => Math.floor(Math.random() * 280) + 20);
+      originalArray = [...array];
+      drawArray(array, -1, -1, -1, 0);
+      document.getElementById('explanation').innerHTML =
+        `New array generated with <strong>${array.length} elements</strong>. Click <strong>Sort</strong> to watch Selection Sort in action!`;
+    }
+
+    function resetArray() {
+      if (sorting) return;
+      array = [...originalArray];
+      drawArray(array, -1, -1, -1, 0);
+      document.getElementById('explanation').innerHTML =
+        `Array reset. Click <strong>Sort</strong> to run Selection Sort again.`;
+    }
+
+    function drawArray(arr, minIdx, comparingIdx, swappingIdx, sortedUpTo) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const barWidth = Math.floor(canvas.width / arr.length) - 2;
+      const maxVal = Math.max(...arr);
+
+      arr.forEach((val, i) => {
+        const barHeight = Math.floor((val / maxVal) * (canvas.height - 40));
+        const x = i * (barWidth + 2) + 10;
+        const y = canvas.height - barHeight - 10;
+
+        if (i < sortedUpTo) {
+          ctx.fillStyle = '#00ff88';
+        } else if (i === swappingIdx || i === sortedUpTo && swappingIdx !== -1) {
+          ctx.fillStyle = '#aa44ff';
+        } else if (i === minIdx) {
+          ctx.fillStyle = '#ff9900';
+        } else if (i === comparingIdx) {
+          ctx.fillStyle = '#ff4d4d';
+        } else {
+          ctx.fillStyle = '#00d4ff';
+        }
+
+        ctx.beginPath();
+        ctx.roundRect(x, y, barWidth, barHeight, 4);
+        ctx.fill();
+
+        ctx.fillStyle = '#aaa';
+        ctx.font = '10px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(val, x + barWidth / 2, canvas.height - 2);
+      });
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function getDelay() {
+      return Math.floor(600 / document.getElementById('speed').value);
+    }
+
+    async function startSort() {
+      if (sorting || array.length === 0) return;
+      sorting = true;
+      document.getElementById('sort-btn').disabled = true;
+
+      const arr = [...array];
+      const n = arr.length;
+      let totalSwaps = 0;
+
+      for (let i = 0; i < n - 1; i++) {
+        let minIdx = i;
+
+        document.getElementById('explanation').innerHTML =
+          `<strong>Pass ${i + 1}</strong> — searching for the smallest element in the unsorted portion starting at index ${i}.`;
+        drawArray(arr, minIdx, -1, -1, i);
+        await sleep(getDelay());
+
+        for (let j = i + 1; j < n; j++) {
+          drawArray(arr, minIdx, j, -1, i);
+          document.getElementById('explanation').innerHTML =
+            `Comparing current minimum <strong>${arr[minIdx]}</strong> with <strong>${arr[j]}</strong> — ${arr[j] < arr[minIdx] ? `${arr[j]} is smaller! New minimum found.` : `${arr[minIdx]} is still the minimum.`}`;
+          await sleep(getDelay());
+
+          if (arr[j] < arr[minIdx]) {
+            minIdx = j;
+          }
+        }
+
+        if (minIdx !== i) {
+          // Swap
+          document.getElementById('explanation').innerHTML =
+            `<strong>Swapping ${arr[minIdx]}</strong> (smallest) with <strong>${arr[i]}</strong> — placing it at index ${i}.`;
+          drawArray(arr, -1, -1, minIdx, i);
+          await sleep(getDelay());
+
+          let temp = arr[i];
+          arr[i] = arr[minIdx];
+          arr[minIdx] = temp;
+          totalSwaps++;
+        } else {
+          document.getElementById('explanation').innerHTML =
+            `<strong>${arr[i]}</strong> is already in the correct position — no swap needed.`;
+        }
+
+        drawArray(arr, -1, -1, -1, i + 1);
+        await sleep(getDelay());
+      }
+
+      drawArray(arr, -1, -1, -1, n);
+      array = arr;
+      sorting = false;
+      document.getElementById('sort-btn').disabled = false;
+      document.getElementById('explanation').innerHTML =
+        `<strong>Sorting complete!</strong> — ${totalSwaps} swaps made. Time complexity: <strong>O(n²)</strong> always.`;
+    }
+
+    generateArray();
+  </script>
+
+</body>
+</html>

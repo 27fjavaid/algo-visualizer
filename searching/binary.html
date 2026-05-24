@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Binary Search Visualizer</title>
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    .array-container {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 2rem auto;
+      max-width: 700px;
+    }
+
+    .array-item {
+      width: 52px;
+      height: 52px;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      font-weight: bold;
+      background: #1a1a1a;
+      transition: all 0.3s ease;
+      position: relative;
+    }
+
+    .array-item .index {
+      font-size: 0.6rem;
+      color: #555;
+      font-weight: normal;
+      position: absolute;
+      bottom: 4px;
+    }
+
+    .array-item.active {
+      background: #00d4ff22;
+      border-color: #00d4ff;
+      color: #00d4ff;
+    }
+
+    .array-item.mid {
+      background: #ff990033;
+      border-color: #ff9900;
+      color: #ff9900;
+      transform: scale(1.15);
+    }
+
+    .array-item.found {
+      background: #00ff8833;
+      border-color: #00ff88;
+      color: #00ff88;
+      transform: scale(1.2);
+    }
+
+    .array-item.eliminated {
+      background: #ffffff08;
+      border-color: #333;
+      color: #444;
+    }
+
+    .pointer-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+      max-width: 700px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .pointer-label {
+      width: 52px;
+      text-align: center;
+      font-size: 0.65rem;
+      color: #555;
+      height: 16px;
+    }
+
+    .pointer-label.low  { color: #aa44ff; }
+    .pointer-label.mid  { color: #ff9900; }
+    .pointer-label.high { color: #ff4d4d; }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin: 1.5rem 0;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .controls input[type="number"] {
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #1a1a1a;
+      color: #fff;
+      font-size: 1rem;
+      width: 120px;
+    }
+
+    .controls button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      background: #00d4ff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.2s;
+    }
+
+    .controls button:hover { opacity: 0.8; }
+    .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .controls button.danger { background: #ff4d4d; color: #fff; }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: #aaa;
+    }
+
+    .speed-control input { width: 100px; accent-color: #00d4ff; }
+
+    .explanation {
+      max-width: 500px;
+      margin: 1rem auto;
+      background: #1a1a1a;
+      border-left: 3px solid #00d4ff;
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      color: #cccccc;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .legend {
+      display: flex;
+      gap: 1.5rem;
+      justify-content: center;
+      margin-bottom: 1rem;
+      font-size: 0.85rem;
+      color: #aaa;
+      flex-wrap: wrap;
+    }
+
+    .legend span { display: flex; align-items: center; gap: 6px; }
+    .dot { width: 12px; height: 12px; border-radius: 3px; }
+
+    .back-link {
+      display: inline-block;
+      margin-bottom: 1.5rem;
+      color: #00d4ff;
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+
+    .back-link:hover { text-decoration: underline; }
+    h1 { text-align: center; margin-bottom: 0.3rem; }
+    .subtitle { text-align: center; color: #aaa; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+
+  <a href="../index.html" class="back-link">← Back to Home</a>
+
+  <h1>Binary Search</h1>
+  <p class="subtitle">Cut the search space in half every step — only works on sorted arrays</p>
+
+  <div class="controls">
+    <button onclick="generateArray()">Generate New Array</button>
+    <input type="number" id="search-input" placeholder="Search value" />
+    <button id="search-btn" onclick="startSearch()">Search</button>
+    <button class="danger" onclick="resetArray()">Reset</button>
+    <div class="speed-control">
+      <label>Speed:</label>
+      <input type="range" id="speed" min="1" max="10" value="5" />
+    </div>
+  </div>
+
+  <div class="explanation" id="explanation">
+    <strong>Binary Search</strong> works on sorted arrays. It checks the middle element —
+    if too high it eliminates the right half, if too low it eliminates the left half.
+    Time complexity: <strong>O(log n)</strong> — incredibly fast!
+  </div>
+
+  <div class="legend">
+    <span><div class="dot" style="background:#00d4ff22;border:1px solid #00d4ff"></div> Active range</span>
+    <span><div class="dot" style="background:#ff990033;border:1px solid #ff9900"></div> Mid (checking)</span>
+    <span><div class="dot" style="background:#00ff8833;border:1px solid #00ff88"></div> Found</span>
+    <span><div class="dot" style="background:#ffffff08;border:1px solid #333"></div> Eliminated</span>
+  </div>
+
+  <div class="array-container" id="array-display"></div>
+  <div class="pointer-row" id="pointer-display"></div>
+
+  <script>
+    let array = [];
+    let originalArray = [];
+    let searching = false;
+
+    // Generate a sorted array of 15 unique numbers
+    function generateArray() {
+      if (searching) return;
+      const set = new Set();
+      while (set.size < 15) {
+        set.add(Math.floor(Math.random() * 99) + 1);
+      }
+      array = Array.from(set).sort((a, b) => a - b);
+      originalArray = [...array];
+      renderArray(array, -1, -1, 0, array.length - 1, []);
+      document.getElementById('explanation').innerHTML =
+        `Sorted array generated. Enter a number and click <strong>Search</strong>.<br>
+        <strong>Tip:</strong> Try searching for <strong>${array[Math.floor(Math.random() * array.length)]}</strong> — it's in the array!`;
+    }
+
+    function resetArray() {
+      if (searching) return;
+      array = [...originalArray];
+      renderArray(array, -1, -1, 0, array.length - 1, []);
+      document.getElementById('explanation').innerHTML =
+        `Array reset. Enter a number and click <strong>Search</strong>.`;
+    }
+
+    // Render array with pointer labels below each element
+    // low, mid, high = current pointers
+    // eliminated = indices that have been ruled out
+    function renderArray(arr, midIdx, foundIdx, low, high, eliminated) {
+      const display = document.getElementById('array-display');
+      const pointers = document.getElementById('pointer-display');
+      display.innerHTML = '';
+      pointers.innerHTML = '';
+
+      arr.forEach((val, i) => {
+        const item = document.createElement('div');
+        item.classList.add('array-item');
+
+        if (foundIdx === i) {
+          item.classList.add('found');
+        } else if (i === midIdx) {
+          item.classList.add('mid');
+        } else if (eliminated.includes(i)) {
+          item.classList.add('eliminated');
+        } else if (i >= low && i <= high) {
+          item.classList.add('active');
+        }
+
+        item.innerHTML = `${val}<span class="index">${i}</span>`;
+        display.appendChild(item);
+
+        // Pointer labels below
+        const label = document.createElement('div');
+        label.classList.add('pointer-label');
+        let text = '';
+        if (i === low && i === high) text = 'L H';
+        else if (i === low) text = 'L';
+        else if (i === high) text = 'H';
+        if (i === midIdx && foundIdx === -1) text += text ? ' M' : 'M';
+        if (i === low) label.classList.add('low');
+        if (i === midIdx) label.classList.add('mid');
+        if (i === high) label.classList.add('high');
+        label.textContent = text;
+        pointers.appendChild(label);
+      });
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function getDelay() {
+      return Math.floor(800 / document.getElementById('speed').value);
+    }
+
+    async function startSearch() {
+      if (searching || array.length === 0) return;
+
+      const target = parseInt(document.getElementById('search-input').value);
+      if (isNaN(target)) {
+        document.getElementById('explanation').innerHTML =
+          `Please enter a number to search for.`;
+        return;
+      }
+
+      searching = true;
+      document.getElementById('search-btn').disabled = true;
+
+      // THE ALGORITHM
+      // low and high define the current search range
+      let low = 0;
+      let high = array.length - 1;
+      let steps = 0;
+      const eliminated = [];
+
+      while (low <= high) {
+        // Find the middle index
+        const mid = Math.floor((low + high) / 2);
+        steps++;
+
+        // Show current state
+        renderArray(array, mid, -1, low, high, eliminated);
+        document.getElementById('explanation').innerHTML =
+          `<strong>Step ${steps}</strong> — search range is index ${low} to ${high}.
+          Checking middle element at index ${mid}: <strong>${array[mid]}</strong> vs target <strong>${target}</strong>.`;
+        await sleep(getDelay());
+
+        if (array[mid] === target) {
+          // Found!
+          renderArray(array, -1, mid, low, high, eliminated);
+          document.getElementById('explanation').innerHTML =
+            `<strong>Found ${target} at index ${mid}!</strong> — only took <strong>${steps} step(s)</strong> out of ${array.length} elements.
+            Linear Search would take up to ${array.length} steps. Time complexity: <strong>O(log n)</strong>`;
+          searching = false;
+          document.getElementById('search-btn').disabled = false;
+          return;
+
+        } else if (array[mid] < target) {
+          // Target is in the RIGHT half — eliminate left
+          document.getElementById('explanation').innerHTML =
+            `<strong>${array[mid]} < ${target}</strong> — target is in the RIGHT half. Eliminating everything from index ${low} to ${mid}.`;
+          for (let i = low; i <= mid; i++) eliminated.push(i);
+          await sleep(getDelay());
+
+          // Move low pointer up
+          low = mid + 1;
+
+        } else {
+          // Target is in the LEFT half — eliminate right
+          document.getElementById('explanation').innerHTML =
+            `<strong>${array[mid]} > ${target}</strong> — target is in the LEFT half. Eliminating everything from index ${mid} to ${high}.`;
+          for (let i = mid; i <= high; i++) eliminated.push(i);
+          await sleep(getDelay());
+
+          // Move high pointer down
+          high = mid - 1;
+        }
+      }
+
+      // Not found
+      renderArray(array, -1, -1, -1, -1, array.map((_, i) => i));
+      document.getElementById('explanation').innerHTML =
+        `<strong>${target} not found</strong> — eliminated all elements in <strong>${steps} step(s)</strong>.
+        Time complexity: <strong>O(log n)</strong>`;
+
+      searching = false;
+      document.getElementById('search-btn').disabled = false;
+    }
+
+    document.getElementById('search-input').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') startSearch();
+    });
+
+    generateArray();
+  </script>
+
+</body>
+</html>
